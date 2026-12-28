@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <title>锄大地计分器</title>
-<meta name="claude:search" content="锄大地（大老二、Big Two）计分器。点赢家，再点其他人剩几张牌，自动翻倍算分、累计总分并给出结算转账。红色牌桌上每位玩家有一把扇形纸牌，支持赢家通吃和互比牌差、包牌、修改记录和历史牌局。">
+<meta name="claude:search" content="锄大地（大老二、Big Two）计分器。点赢家，再点其他人剩几张牌，自动翻倍算分、累计总分并给出结算转账。红色牌桌上每位玩家有一把扇形纸牌，点名字就能改名。默认每家互比牌分，8 张以上带黑桃2 再翻倍，也支持赢家通吃、包牌、修改记录和历史牌局。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&display=swap">
 <style>
@@ -25,19 +25,19 @@ button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:
 h1{font-size:24px;font-weight:900;line-height:1.1}
 #table header button{background:none;color:#fff;border-color:#ffffff80}
 #seats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-#seats.n3 .seat:last-child{grid-column:1/-1}
-.seat{background:var(--felt2);color:#fff;border:2px solid transparent;border-radius:12px;padding:8px 10px;height:auto;display:grid;grid-template-columns:minmax(0,1fr) auto;text-align:left;overflow:hidden}
+#seats.n3 .box:last-child{grid-column:1/-1}
+.seat{background:var(--felt2);color:#fff;border:2px solid transparent;border-radius:12px;padding:8px 10px;height:auto;display:grid;grid-template-columns:minmax(0,1fr) auto;text-align:left;overflow:hidden;width:100%}
+.box{position:relative;display:grid}.nm{position:absolute;left:2px;top:2px;max-width:62%;background:none;border:0;padding:0 8px;color:#fff;display:flex;align-items:center;gap:5px;font-weight:700;font-size:15px}.nm span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nm svg{flex:none;opacity:.75}
 .seat[aria-pressed=true]{background:var(--felt2);border-color:#fff}
-.seat b{font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .seat strong{font-size:26px;font-weight:900;line-height:1}
 .seat small{grid-column:1/-1;font-size:14px;text-align:center;min-height:21px}
 .fan{grid-column:1/-1;position:relative;height:82px;margin-top:4px}
 .fan i{position:absolute;left:calc(50% - 17px);top:12px;width:34px;height:50px;border-radius:4px;background:repeating-linear-gradient(45deg,#1f4fa8 0 3px,#3d6fcb 3px 6px);border:2px solid #fff;transform-origin:50% 150%;transition:transform .2s;box-shadow:-1px 1px 0 #0003}
 .fan.dim{opacity:.35}.fan .face{background:#fff;color:#1b1214;font-style:normal;font-weight:900;font-size:17px;line-height:1.15;text-align:center;padding-top:3px;height:54px;width:40px;left:calc(50% - 20px)}
-@media(min-width:700px){#seats{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}#seats.n3 .seat:last-child{grid-column:auto}}
+@media(min-width:700px){#seats{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}#seats.n3 .box:last-child{grid-column:auto}}
 </style>
 <section id="table" class="band">
-<header><h1>锄大地计分器</h1><button id="openset">玩家与规则</button></header>
+<header><h1>锄大地计分器</h1><div class="row" style="flex-wrap:nowrap"><button id="openname">改名字</button><button id="openset">规则</button></div></header>
 <div id="seats"></div>
 </section>
 
@@ -54,6 +54,7 @@ h1{font-size:24px;font-weight:900;line-height:1.1}
 <p id="ask" aria-live="polite"></p>
 <div id="tworow" class="row"></div>
 <div id="keys"></div>
+<div id="sp" class="row"></div>
 <div id="mult" class="row"></div>
 <div id="pay" class="row"></div>
 <div class="row"><button id="clear">重来</button><button id="save">记下这局</button></div>
@@ -83,18 +84,23 @@ dialog input,dialog select{width:100%;height:44px;border:1px solid var(--line);b
 #names{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .f{display:grid;grid-template-columns:minmax(0,1fr) 84px 84px;gap:8px;align-items:center;margin-bottom:8px}.f.w{grid-template-columns:minmax(0,1fr) 176px}
 </style>
-<dialog id="set" aria-label="玩家与规则">
-<h2>玩家</h2><div id="names"></div>
+<dialog id="who" aria-label="玩家名字">
+<h2>玩家名字</h2><div id="names"></div>
 <div class="f w" style="margin-top:8px"><label for="pn">人数</label><select id="pn"><option value="2">2 人</option><option value="3">3 人</option><option value="4">4 人</option></select></div>
+<p class="mute" id="pntip">这个牌局已经开始记分，要换人数请先开新牌局。</p>
+<div class="row" style="margin-top:14px"><button id="wcancel">取消</button><button id="wok" style="flex:1;background:var(--blue);color:#fff;border-color:var(--blue)">保存名字</button></div>
+</dialog>
+<dialog id="set" aria-label="规则">
 <h2>算分方式</h2>
-<div class="f w"><label for="mode">谁收分</label><select id="mode"><option value="win">赢家通吃</option><option value="diff">每家互比</option></select></div>
+<div class="f w"><label for="mode">谁收分</label><select id="mode"><option value="diff">每家互比</option><option value="win">赢家通吃</option></select></div>
 <p class="mute" id="modetip"></p>
 <h2>剩牌翻倍</h2>
 <div class="f mute"><span></span><span>张数起</span><span>倍数</span></div>
 <div class="f"><span>第一档</span><input id="a" aria-label="第一档张数" type="number" inputmode="numeric" min="1"><input id="am" aria-label="第一档倍数" type="number" inputmode="numeric" min="1"></div>
 <div class="f"><span>第二档</span><input id="b" aria-label="第二档张数" type="number" inputmode="numeric" min="1"><input id="bm" aria-label="第二档倍数" type="number" inputmode="numeric" min="1"></div>
 <div class="f"><label for="hand">一张没出</label><select id="hand"><option value="13">13 张</option><option value="17">17 张</option></select><input id="fm" aria-label="一张没出倍数" type="number" inputmode="numeric" min="1"></div>
-<div class="f w"><label for="two">手上每剩一张 2</label><select id="two"><option value="0">不加倍</option><option value="1">再翻一倍</option></select></div>
+<div class="f w"><label for="two">手上剩 2</label><select id="two"><option value="2">8张起带黑桃2 ×2</option><option value="1">每张 2 都 ×2</option><option value="0">不加倍</option></select></div>
+<div class="f w"><label for="ext">本局加倍和包牌</label><select id="ext"><option value="0">不用</option><option value="1">显示</option></select></div>
 <div class="f w"><label for="rate">结算时每分算</label><input id="rate" type="number" inputmode="decimal" min="0" step="any"></div>
 <p class="mute">改规则后，本牌局已记的各局会一起重算。</p>
 <div class="row" style="margin-top:14px"><button id="cancel">取消</button><button id="ok" style="flex:1;background:var(--blue);color:#fff;border-color:var(--blue)">保存</button></div>
@@ -102,18 +108,24 @@ dialog input,dialog select{width:100%;height:44px;border:1px solid var(--line);b
 
 <script>{
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
-const R0={mode:'win',a:8,am:2,b:10,bm:3,hand:13,fm:4,two:0,rate:1},KEY='chudadi1';
+const R0={v:2,mode:'diff',a:8,am:2,b:10,bm:3,hand:13,fm:4,two:2,ext:0,rate:1},KEY='chudadi1';
 const copy=o=>JSON.parse(JSON.stringify(o));
-const fresh=g=>({id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:Date.now(),u:0,names:g?[...g.names]:['玩家1','玩家2','玩家3','玩家4'],rule:g?{...g.rule}:{...R0},rounds:[]});
-const blank=()=>({win:null,cur:null,left:{},twos:{},mult:1,pay:null,edit:null});
+const fresh=g=>({id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:Date.now(),u:0,names:g?[...g.names]:['玩家1','玩家2','玩家3','玩家4'],rule:g?.rule.v===2?{...g.rule}:{...R0},rounds:[]});
+const blank=()=>({win:null,cur:null,left:{},twos:{},mult:1,pay:null,sp:null,edit:null});
 let G={},cur,E=blank(),past=[],db=null,ready=false,armed=null;
 try{const s=JSON.parse(localStorage[KEY]);G=s.G;cur=s.cur}catch{}
 if(!G[cur]||G[cur].del){const g=fresh();G[g.id]=g;cur=g.id}
-const g=()=>G[cur],sg=v=>(v>0?'+':'')+(Math.round(v*100)/100),cl=v=>v>0?'pos':v<0?'neg':'';
+const g=()=>G[cur];
+// 旧规则的牌局原样保留，自动用同样的名字另开一局新规则
+const upgrade=()=>{const o=g();if(o.rule.v===2)return;if(!o.rounds.length){o.rule={...R0};return}const n=fresh(o);G[n.id]=n;cur=n.id};
+upgrade();
+const sg=v=>(v>0?'+':'')+(Math.round(v*100)/100),cl=v=>v>0?'pos':v<0?'neg':'';
 
-function points(n,twos,r){let m=n>=r.hand?r.fm:n>=r.b?r.bm:n>=r.a?r.am:1;return n*m*(r.two?2**(twos||0):1)}
+function points(n,twos,r,sp){let m=n>=r.hand?r.fm:n>=r.b?r.bm:n>=r.a?r.am:1;return n*m*(r.two===1?2**(twos||0):r.two===2&&sp&&n>=8?2:1)}
+const card=(d,r)=>i=>i===d.win?0:points(d.left[i]||0,d.twos[i],r,d.sp===i)*d.mult;
+const spOk=(e,i)=>i!==e.win&&e.left[i]>=8;
 function score(d,r,n){
-  const p=[...Array(n).keys()].map(i=>i===d.win?0:points(d.left[i]||0,d.twos[i],r)*d.mult),sum=p.reduce((a,b)=>a+b,0);
+  const p=[...Array(n).keys()].map(card(d,r)),sum=p.reduce((a,b)=>a+b,0);
   const s=p.map((v,i)=>r.mode==='diff'?sum-n*v:i===d.win?sum:-v);
   if(d.pay!=null)s.forEach((v,i)=>{if(i!==d.pay&&v<0){s[d.pay]+=v;s[i]=0}});
   return s.map(v=>v||0)}
@@ -138,20 +150,23 @@ const chips=(k,label,list,on)=>`<span>${label}</span>`+list.map(([v,t])=>`<butto
 function draw(){
   const x=g(),N=x.names,r=x.rule,T=totals(x),pre=full()?score(E,r,N.length):null;
   $('seats').className='n'+N.length;
-  $('seats').innerHTML=N.map((n,i)=>`<button class="seat" data-i="${i}" aria-pressed="${E.cur===i||E.win===i}"><b>${esc(n)}</b><strong>${sg(T[i])}</strong>${fan(i)}<small>${E.win===i?'赢'+(pre?' '+sg(pre[i]):''):E.left[i]?'剩 '+E.left[i]+' 张'+(E.twos[i]&&r.two?'（'+E.twos[i]+' 张 2）':'')+(pre?'，'+sg(pre[i]):''):''}</small></button>`).join('');
+  $('seats').innerHTML=N.map((n,i)=>`<div class="box"><button class="seat" data-i="${i}" aria-label="${esc(n)} ${sg(T[i])}分" aria-pressed="${E.cur===i||E.win===i}"><b>&nbsp;</b><strong>${sg(T[i])}</strong>${fan(i)}<small>${E.win===i?'赢'+(pre?' '+sg(pre[i]):''):E.left[i]?'剩 '+E.left[i]+' 张'+(E.twos[i]&&r.two===1?'（'+E.twos[i]+' 张 2）':E.sp===i&&r.two===2?'带♠2':'')+(pre?'，'+sg(pre[i]):''):''}</small></button><button class="nm" data-n="${i}" aria-label="改名：${esc(n)}"><span>${esc(n)}</span><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M2 14l1-4 8-8 3 3-8 8z"/></svg></button></div>`).join('');
+  if(E.sp!=null&&!spOk(E,E.sp))E.sp=null;
+  const S=r.two===2&&E.win!=null?N.map((n,i)=>[i,n]).filter(a=>spOk(E,a[0])):[];
   const no=E.edit?x.rounds.findIndex(d=>d.id===E.edit)+1:x.rounds.length+1,w=E.win!=null;
-  $('ask').textContent=(E.edit?'修改第 ':'第 ')+no+' 局：'+(!w?'点一下赢家':E.cur!=null?N[E.cur]+' 剩几张？':'核对一下，没问题就记下');
+  $('ask').textContent=(E.edit?'修改第 ':'第 ')+no+' 局：'+(!w?'点一下赢家':E.cur!=null?N[E.cur]+' 剩几张？':S.length?'黑桃2 在谁手上？没有就直接记下':'核对一下，没问题就记下');
   const c=w&&E.cur!=null;
   $('keys').hidden=!c;$('keys').style.display=c?'':'none';
   $('keys').innerHTML=c?Array.from({length:r.hand},(_,k)=>`<button data-k="left" data-v="${k+1}" aria-pressed="${E.left[E.cur]===k+1}">${k+1}</button>`).join(''):'';
-  $('tworow').style.display=c&&r.two?'':'none';
-  $('tworow').innerHTML=c&&r.two?chips('two','先选2',[0,1,2,3,4].map(v=>[v,v+'张']),E.twos[E.cur]||0):'';
-  $('mult').style.display=$('pay').style.display=w?'':'none';
+  $('tworow').style.display=c&&r.two===1?'':'none';
+  $('tworow').innerHTML=c&&r.two===1?chips('two','先选2',[0,1,2,3,4].map(v=>[v,v+'张']),E.twos[E.cur]||0):'';
+  $('sp').style.display=S.length?'':'none';$('sp').innerHTML=S.length?chips('sp','黑桃2',[[-1,'没有'],...S],E.sp??-1):'';
+  $('mult').style.display=$('pay').style.display=w&&(r.ext||E.mult>1||E.pay!=null)?'':'none';
   $('mult').innerHTML=chips('mult','本局',[1,2,3,4].map(v=>[v,'×'+v]),E.mult);
   $('pay').innerHTML=N.length>2?chips('pay','包牌',[[-1,'无'],...N.map((n,i)=>[i,n]).filter(a=>a[0]!==E.win)],E.pay??-1):'';
   $('save').disabled=!full();$('save').textContent=E.edit?'保存修改':'记下这局';$('clear').disabled=!w&&!E.edit;$('clear').textContent=E.edit?'取消修改':'重来';
   $('undo').disabled=!past.length;
-  $('log').innerHTML=x.rounds.length?`<table><thead><tr><th>局</th>${N.map(n=>`<th>${esc(n)}</th>`).join('')}<th></th></tr></thead><tbody>${x.rounds.map((d,k)=>[d,k]).reverse().map(([d,k])=>`<tr><td>${k+1}${d.mult>1?`<small>×${d.mult}</small>`:''}</td>${score(d,r,N.length).map((v,i)=>`<td class="${cl(v)}">${sg(v)}<small>${i===d.win?'赢':d.left[i]+'张'}${d.pay===i?' 包':''}</small></td>`).join('')}<td><button data-edit="${esc(d.id)}">改</button></td></tr>`).join('')}</tbody><tfoot><tr><td>总</td>${T.map(v=>`<td class="${cl(v)}">${sg(v)}</td>`).join('')}<td></td></tr></tfoot></table>`:'<p class="mute">还没有记录。在上面点赢家，再点每个人剩的张数。</p>';
+  $('log').innerHTML=x.rounds.length?`<table><thead><tr><th>局</th>${N.map(n=>`<th>${esc(n)}</th>`).join('')}<th></th></tr></thead><tbody>${x.rounds.map((d,k)=>[d,k]).reverse().map(([d,k])=>`<tr><td>${k+1}${d.mult>1?`<small>×${d.mult}</small>`:''}</td>${score(d,r,N.length).map((v,i)=>`<td class="${cl(v)}">${sg(v)}<small>${i===d.win?'赢':d.left[i]+'张'+(r.two===2&&d.sp===i&&d.left[i]>=8?'♠2':'')}${d.pay===i?' 包':''}</small><small>牌分${card(d,r)(i)}</small></td>`).join('')}<td><button data-edit="${esc(d.id)}">改</button></td></tr>`).join('')}</tbody><tfoot><tr><td>总</td>${T.map(v=>`<td class="${cl(v)}">${sg(v)}</td>`).join('')}<td></td></tr></tfoot></table>`:'<p class="mute">还没有记录。在上面点赢家，再点每个人剩的张数。</p>';
   if(E.edit)$('log').insertAdjacentHTML('afterbegin','<button id="del" style="width:100%;color:var(--win)">删除第 '+no+' 局</button>');
   const m=T.map((v,i)=>({i,v:Math.round(v*r.rate*100)})),P=[];
   for(;;){m.sort((a,b)=>a.v-b.v);const a=m[0],b=m[m.length-1];if(a.v>=0||b.v<=0)break;const v=Math.min(-a.v,b.v);P.push([a.i,b.i,v/100]);a.v+=v;b.v-=v}
@@ -159,13 +174,13 @@ function draw(){
   $('games').innerHTML=Object.values(G).filter(q=>!q.del).sort((a,b)=>b.t-a.t).map(q=>{const t=new Date(q.t),z=totals(q);return`<div><p><b>${t.getMonth()+1}月${t.getDate()}日 ${t.getHours()}:${String(t.getMinutes()).padStart(2,'0')}</b>，${q.rounds.length} 局<br><span class="mute">${q.names.map((n,i)=>esc(n)+' '+sg(z[i])).join('，')}</span></p>${q.id===cur?'<span class="mute">当前</span>':`<button data-open="${esc(q.id)}">打开</button><button data-rm="${esc(q.id)}">${armed===q.id?'确认删除':'删除'}</button>`}</div>`}).join('');
 }
 const next=()=>{E.cur=g().names.findIndex((_,i)=>i!==E.win&&!E.left[i]);if(E.cur<0)E.cur=null};
-$('seats').onclick=e=>{const b=e.target.closest('.seat');if(!b)return;const i=+b.dataset.i;
+$('seats').onclick=e=>{const m=e.target.closest('.nm');if(m)return askNames(+m.dataset.n);const b=e.target.closest('.seat');if(!b)return;const i=+b.dataset.i;
   if(E.win==null){E.win=i;delete E.left[i];delete E.twos[i];if(E.pay===i)E.pay=null;next()}
   else if(E.win===i){E.win=null;E.cur=null}else E.cur=i;draw()};
 $('entry').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;const v=+b.dataset.v,k=b.dataset.k;
-  if(k==='left'){E.left[E.cur]=v;next()}else if(k==='two')E.twos[E.cur]=v;else if(k==='mult')E.mult=v;else E.pay=v<0?null:v;draw()};
+  if(k==='left'){E.left[E.cur]=v;next()}else if(k==='two')E.twos[E.cur]=v;else if(k==='mult')E.mult=v;else if(k==='sp')E.sp=v<0?null:v;else E.pay=v<0?null:v;draw()};
 $('clear').onclick=()=>{E=blank();draw()};
-$('save').onclick=()=>{if(!full())return;const d={id:E.edit||'r'+Date.now().toString(36),win:E.win,left:{...E.left},twos:{...E.twos},mult:E.mult,pay:E.pay},ed=E.edit;E=blank();
+$('save').onclick=()=>{if(!full())return;const d={id:E.edit||'r'+Date.now().toString(36),win:E.win,left:{...E.left},twos:{...E.twos},mult:E.mult,pay:E.pay,sp:E.sp??null},ed=E.edit;E=blank();
   change(x=>{const k=x.rounds.findIndex(q=>q.id===ed);k<0?x.rounds.push(d):x.rounds[k]=d})};
 $('log').onclick=e=>{const b=e.target.closest('button');if(!b)return;
   if(b.id==='del'){const id=E.edit;E=blank();change(x=>x.rounds=x.rounds.filter(d=>d.id!==id));return}
@@ -175,15 +190,20 @@ const go=id=>{cur=id;E=blank();past=[];armed=null;local();draw();$('table').scro
 $('newgame').onclick=()=>{if(!g().rounds.length)return go(cur);const n=fresh(g());G[n.id]=n;go(n.id)};
 $('games').onclick=e=>{const d=e.target.dataset;if(d.open)go(d.open);if(d.rm){if(armed!==d.rm)armed=d.rm;else{const q=G[d.rm];q.del=true;q.u=Date.now();armed=null;local();push(d.rm)}draw()}};
 
-const F=['mode','a','am','b','bm','hand','fm','two','rate'];
-const tip=()=>$('modetip').textContent=$('mode').value==='win'?'输家按剩牌扣分，全部归赢家。':'每两家比一次，牌剩得少的收差额，输家之间也互相算。';
-function nameBoxes(n,v){$('names').innerHTML=Array.from({length:n},(_,i)=>`<input id="nm${i}" maxlength="8" aria-label="玩家${i+1}名字" value="${esc(v[i]??'玩家'+(i+1))}">`).join('')}
+const F=['ext','mode','a','am','b','bm','hand','fm','two','rate'];
+const tip=()=>$('modetip').textContent=$('mode').value==='win'?'输家按剩牌扣分，全部归赢家。':'每两家比一次牌分，牌分少的收差额，输家之间也互相算。';
+function nameBoxes(n,v){$('names').innerHTML=Array.from({length:n},(_,i)=>`<input id="nm${i}" maxlength="8" aria-label="玩家${i+1}名字" autocomplete="off" enterkeyhint="done" placeholder="玩家${i+1}" value="${esc(/^玩家\d$/.test(v[i]??'玩家1')?'':v[i])}">`).join('')}
 const typed=()=>[...$('names').children].map(e=>e.value);
-$('openset').onclick=()=>{const x=g();nameBoxes(x.names.length,x.names);$('pn').value=x.names.length;$('pn').disabled=x.rounds.length>0;F.forEach(k=>$(k).value=x.rule[k]);tip();$('set').showModal()};
-$('mode').onchange=tip;$('pn').onchange=()=>{nameBoxes(+$('pn').value,typed());$('hand').value=$('pn').value==='3'?17:13};
+function askNames(i){const x=g(),n=x.names.length;nameBoxes(n,x.names);$('pn').value=n;$('pn').disabled=x.rounds.length>0;$('pntip').hidden=!x.rounds.length;$('who').showModal();$('nm'+i).focus();$('nm'+i).select()}
+$('openname').onclick=()=>askNames(0);
+$('names').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){const n=e.target.nextElementSibling;n?n.focus():$('wok').click()}};
+$('wcancel').onclick=()=>$('who').close();
+$('wok').onclick=()=>{const N=typed().map((n,i)=>n.trim()||'玩家'+(i+1));$('who').close();change(x=>{if(N.length!==x.names.length){E=blank();x.rule.hand=N.length===3?17:13}x.names=N})};
+$('openset').onclick=()=>{const x=g();F.forEach(k=>$(k).value=x.rule[k]??R0[k]);tip();$('set').showModal()};
+$('mode').onchange=tip;$('pn').onchange=()=>nameBoxes(+$('pn').value,typed());
 $('cancel').onclick=()=>$('set').close();
-$('ok').onclick=()=>{const r={};F.forEach(k=>{const v=+$(k).value;r[k]=k==='mode'?$(k).value:$(k).value!==''&&v>=0?v:R0[k]});
-  const N=typed().map((n,i)=>n.trim()||'玩家'+(i+1));$('set').close();if(N.length!==g().names.length||r.hand!==g().rule.hand)E=blank();change(x=>{x.names=N;x.rule=r})};
+$('ok').onclick=()=>{const r={v:2};F.forEach(k=>{const v=+$(k).value;r[k]=k==='mode'?$(k).value:$(k).value!==''&&v>=0?v:R0[k]});
+  $('set').close();if(r.hand!==g().rule.hand)E=blank();change(x=>x.rule=r)};
 
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({E,cur}));
 const start=d=>{if(d?.E&&G[d.cur]){cur=d.cur;E=d.E}draw()};
@@ -194,7 +214,7 @@ $('sync').textContent='记录保存在这台设备上。';
     const seen={};s.docs.forEach(q=>{const v=copy(q.data());if(!v.id||!v.rounds)return;seen[v.id]=v.u;if(!G[v.id]||v.u>G[v.id].u)G[v.id]=v});
     if(!s.metadata?.fromCache){
       if(!ready){ready=true;$('sync').textContent='已连上云端，换手机打开也能接着记。';
-        if(!g().u&&E.win==null){const l=Object.values(G).filter(q=>!q.del&&q.u).sort((a,b)=>b.u-a.u)[0];if(l){delete G[cur];cur=l.id}}}
+        if(!g().u&&E.win==null){const l=Object.values(G).filter(q=>!q.del&&q.u).sort((a,b)=>b.u-a.u)[0];if(l){delete G[cur];cur=l.id;upgrade()}}}
       for(const id in G)if(G[id].u>(seen[id]||0))push(id)}
     if(g().del){const n=fresh(g());G[n.id]=n;cur=n.id;E=blank()}
     local();draw()},()=>{$('sync').textContent='连不上云端，记录先保存在这台设备上。'})})();
